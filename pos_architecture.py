@@ -33,6 +33,8 @@ from diagrams.aws.integration import SQS
 from diagrams.aws.security import Cognito
 from diagrams.aws.management import Cloudwatch
 
+import utils.transport
+import utils.session
 # =========================================================
 # GLOBAL GRAPH STYLING
 # =========================================================
