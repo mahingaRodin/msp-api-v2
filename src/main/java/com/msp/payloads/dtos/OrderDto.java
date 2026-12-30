@@ -17,6 +17,8 @@ import java.util.UUID;
 @Data
 public class OrderDto {
         private UUID id;
+        private UUID requestId;
+        private UUID shiftId;
         private Double totalAmount;
         private LocalDateTime createdAt;
 

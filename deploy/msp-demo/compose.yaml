@@ -1,0 +1,79 @@
+name: msp-demo
+x-service: &service
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: {max-size: "5m", max-file: "3"}
+  networks: [private]
+x-health: &health
+  interval: 5s
+  timeout: 4s
+  retries: 30
+services:
+  db:
+    <<: *service
+    image: postgres:16-alpine@sha256:1d5b02d3a9941fbd52437db4107f8c52d6297dac553ca1e5c299ebb3756b4857
+    mem_limit: 384m
+    environment:
+      POSTGRES_DB: msp_demo
+      POSTGRES_USER: msp_demo
+      POSTGRES_PASSWORD: ${MSP_DEMO_DB_PASSWORD:?generate demo secrets}
+    volumes: [data:/var/lib/postgresql/data]
+    healthcheck:
+      <<: *health
+      test: [CMD, pg_isready, -U, msp_demo, -d, msp_demo]
+  redis:
+    <<: *service
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    mem_limit: 96m
+    command: [redis-server, --maxmemory, 48mb, --maxmemory-policy, allkeys-lru]
+    healthcheck:
+      <<: *health
+      test: [CMD, redis-cli, ping]
+  api:
+    <<: *service
+    image: msp-api:${RELEASE:-demo}
+    mem_limit: 1152m
+    environment:
+      SPRING_PROFILES_ACTIVE: prod,demo
+      DB_URL: jdbc:postgresql://db:5432/msp_demo
+      DB_USERNAME: msp_demo
+      DB_PASSWORD: ${MSP_DEMO_DB_PASSWORD:?}
+      JWT_SECRET: ${MSP_DEMO_JWT_SECRET:?}
+      DEMO_ID: ${DEMO_ID:?}
+      LOGIN_1: ${LOGIN_1:?}
+      LOGIN_2: ${LOGIN_2:?}
+      LOGIN_3: ${LOGIN_3:?}
+      LOGIN_4: ${LOGIN_4:?}
+      REDIS_HOST: redis
+      AWS_EC2_METADATA_DISABLED: "true"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO-, http://127.0.0.1:5000/actuator/health]
+  web:
+    <<: *service
+    image: msp-web:${RELEASE:-demo}
+    mem_limit: 320m
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO-, http://127.0.0.1:3000/pos/shift]
+  frontend:
+    <<: *service
+    image: msp-proxy:${RELEASE:-demo}
+    mem_limit: 64m
+    networks: [private, edge]
+    ports: ["127.0.0.1:8080:80"]
+    depends_on:
+      api: {condition: service_healthy}
+      web: {condition: service_healthy}
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO-, http://127.0.0.1/pos/shift]
+networks:
+  private: {internal: true}
+  edge: {}
+volumes:
+  data: {}

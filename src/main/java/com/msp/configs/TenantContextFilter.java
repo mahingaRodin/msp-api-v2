@@ -28,6 +28,11 @@ import java.util.UUID;
  */
 @Component
 public class TenantContextFilter extends OncePerRequestFilter {
+    private final SecretKey key;
+
+    public TenantContextFilter(org.springframework.core.env.Environment environment) {
+        key = Keys.hmacShaKeyFor(JwtConstant.signingSecret(environment).getBytes(StandardCharsets.UTF_8));
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -39,8 +44,6 @@ public class TenantContextFilter extends OncePerRequestFilter {
             if (header != null && header.startsWith("Bearer ")) {
                 String jwt = header.substring(7).trim();
                 try {
-                    SecretKey key = Keys.hmacShaKeyFor(
-                            JwtConstant.JWT_SECRET.getBytes(StandardCharsets.UTF_8));
 
                     Claims claims = Jwts.parser()
                             .verifyWith(key)

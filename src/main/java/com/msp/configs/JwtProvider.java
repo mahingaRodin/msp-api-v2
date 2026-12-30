@@ -16,7 +16,12 @@ import java.util.Set;
 
 @Service
 public class JwtProvider {
-    static SecretKey key = Keys.hmacShaKeyFor(JwtConstant.JWT_SECRET.getBytes());
+    private final SecretKey key;
+
+    public JwtProvider(org.springframework.core.env.Environment environment) {
+        key = Keys.hmacShaKeyFor(JwtConstant.signingSecret(environment)
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
 
     /**
      * Legacy overload — used by AuthServiceImpl which doesn't have the User entity yet.

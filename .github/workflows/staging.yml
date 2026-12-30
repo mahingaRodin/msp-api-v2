@@ -40,7 +40,7 @@ jobs:
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: 12345
-          POSTGRES_DB: postgres
+          POSTGRES_DB: msp_flyway_test
         ports:
           - 5432:5432
         options: >-
@@ -74,35 +74,28 @@ jobs:
       - name: Start Postgres, Redis, and API (768m / 0.5 CPU)
         working-directory: load-test
         run: |
+          export DEMO_SEED_PASSWORD=$(openssl rand -hex 24)
+          echo "::add-mask::$DEMO_SEED_PASSWORD"
+          echo "DEMO_SEED_PASSWORD=$DEMO_SEED_PASSWORD" >> "$GITHUB_ENV"
           docker compose -f docker-compose.ci.yml up -d --build --wait
           curl -sf http://127.0.0.1:5000/actuator/health
           echo "API is healthy"
 
-      - name: Install k6
-        run: |
-          sudo gpg -k
-          sudo gpg --no-default-keyring --keyring /usr/share/keyrings/k6-archive-keyring.gpg \
-            --keyserver hkp://keyserver.ubuntu.com:80 --recv-keys C5AD17C747E3415A3642D57D77C6C491D6AC1D69
-          echo "deb [signed-by=/usr/share/keyrings/k6-archive-keyring.gpg] https://dl.k6.io/deb stable main" \
-            | sudo tee /etc/apt/sources.list.d/k6.list
-          sudo apt-get update
-          sudo apt-get install -y k6
-
       - name: Smoke + moderate concurrency (CI SLO gate)
         working-directory: load-test/k6
         run: |
-          k6 run -e BASE_URL=http://127.0.0.1:5000 -e CI_STACK=true ci-smoke.js
+          docker run --rm --network host -v "$PWD:/scripts:ro" -w /scripts grafana/k6:1.2.3 run -e PASSWORD="$DEMO_SEED_PASSWORD" -e ADMIN_PASSWORD="$DEMO_SEED_PASSWORD" -e BASE_URL=http://127.0.0.1:5000 -e CI_STACK=true ci-smoke.js
 
       - name: Production-style catalog ramp (50 VU)
         working-directory: load-test/k6
         run: |
-          k6 run -e BASE_URL=http://127.0.0.1:5000 -e CI_STACK=true -e PROFILE=ramp prod-catalog.js
+          docker run --rm --network host -v "$PWD:/scripts:ro" -w /scripts grafana/k6:1.2.3 run -e BASE_URL=http://127.0.0.1:5000 -e CI_STACK=true -e PROFILE=ramp prod-catalog.js
 
       - name: Production-style catalog soak (15m, manual)
         if: github.event_name == 'workflow_dispatch' && inputs.run_soak
         working-directory: load-test/k6
         run: |
-          k6 run -e BASE_URL=http://127.0.0.1:5000 -e PROFILE=soak prod-catalog.js
+          docker run --rm --network host -v "$PWD:/scripts:ro" -w /scripts grafana/k6:1.2.3 run -e BASE_URL=http://127.0.0.1:5000 -e PROFILE=soak prod-catalog.js
 
       - name: Upload load summary
         if: always()

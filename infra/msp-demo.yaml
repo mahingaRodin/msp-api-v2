@@ -1,0 +1,158 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private temporary POSify demonstration. CREATE only.
+Parameters:
+  Image:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  ComposeSha256:
+    Type: String
+    AllowedPattern: '[a-f0-9]{64}'
+Resources:
+  Network:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.172.0.0/24
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags: [{Key: Project, Value: msp-demo}]
+  Subnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Network
+      CidrBlock: 10.172.0.0/26
+      Tags: [{Key: Project, Value: msp-demo}]
+  Gateway:
+    Type: AWS::EC2::InternetGateway
+    Properties:
+      Tags: [{Key: Project, Value: msp-demo}]
+  Attachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref Network
+      InternetGatewayId: !Ref Gateway
+  Routes:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Network
+      Tags: [{Key: Project, Value: msp-demo}]
+  Route:
+    Type: AWS::EC2::Route
+    DependsOn: Attachment
+    Properties:
+      RouteTableId: !Ref Routes
+      GatewayId: !Ref Gateway
+      DestinationCidrBlock: 0.0.0.0/0
+  Association:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      RouteTableId: !Ref Routes
+      SubnetId: !Ref Subnet
+  NoIngress:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Only outbound TLS for SSM, packages and S3
+      VpcId: !Ref Network
+      SecurityGroupEgress:
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+      Tags: [{Key: Project, Value: msp-demo}]
+  Releases:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Delete
+    UpdateReplacePolicy: Retain
+    Properties:
+      Tags: [{Key: Project, Value: msp-demo}]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - {Id: ExpireDemo, Prefix: releases/, Status: Enabled, ExpirationInDays: 1, AbortIncompleteMultipartUpload: {DaysAfterInitiation: 1}}
+  TLS:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Releases
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Releases.Arn, !Sub '${Releases.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+  Agent:
+    Type: AWS::IAM::Role
+    Properties:
+      Tags: [{Key: Project, Value: msp-demo}]
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - {Effect: Allow, Principal: {Service: ec2.amazonaws.com}, Action: 'sts:AssumeRole'}
+      Policies:
+        - PolicyName: SessionAndRelease
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['ssm:UpdateInstanceInformation', 'ssmmessages:CreateControlChannel', 'ssmmessages:CreateDataChannel', 'ssmmessages:OpenControlChannel', 'ssmmessages:OpenDataChannel']
+                Resource: '*'
+              - Effect: Allow
+                Action: 's3:GetObject'
+                Resource: !Sub '${Releases.Arn}/releases/*'
+  Profile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref Agent]
+  Launch:
+    Type: AWS::EC2::LaunchTemplate
+    Properties:
+      LaunchTemplateData:
+        MetadataOptions: {HttpTokens: required, HttpPutResponseHopLimit: 1}
+        CreditSpecification: {CpuCredits: standard}
+        TagSpecifications:
+          - ResourceType: volume
+            Tags: [{Key: Project, Value: msp-demo}]
+  Host:
+    Type: AWS::EC2::Instance
+    DependsOn: [Route, Association]
+    Properties:
+      LaunchTemplate:
+        LaunchTemplateId: !Ref Launch
+        Version: !GetAtt Launch.LatestVersionNumber
+      IamInstanceProfile: !Ref Profile
+      InstanceType: t3.small
+      InstanceInitiatedShutdownBehavior: stop
+      ImageId: !Ref Image
+      Tags: [{Key: Project, Value: msp-demo}]
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          DeleteOnTermination: true
+          GroupSet: [!Ref NoIngress]
+          SubnetId: !Ref Subnet
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeType: gp3, VolumeSize: 20, Encrypted: true, DeleteOnTermination: true}
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euo pipefail
+          shutdown -h +220 || poweroff
+          umask 077
+          systemctl enable --now amazon-ssm-agent
+          dnf install -y docker
+          systemctl enable --now docker
+          install -d /usr/local/lib/docker/cli-plugins
+          cd /usr/local/lib/docker/cli-plugins
+          curl -fsSL https://github.com/docker/compose/releases/download/v2.40.3/docker-compose-linux-x86_64 -o docker-compose
+          echo "${ComposeSha256}  docker-compose" | sha256sum -c -
+          chmod 755 docker-compose
+          docker compose version
+          touch /run/msp-ready
+Outputs:
+  InstanceId: {Value: !Ref Host}
+  ReleaseBucket: {Value: !Ref Releases}

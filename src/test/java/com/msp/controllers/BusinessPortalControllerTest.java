@@ -31,6 +31,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
+@org.springframework.test.context.bean.override.mockito.MockitoBean(types = com.msp.configs.SubscriptionAccessFilter.class)
 @WebMvcTest(BusinessPortalController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @DisplayName("BusinessPortalController Tests")

@@ -1,0 +1,30 @@
+# Optional small-host limits. Merge after compose.yaml. No AWS resources.
+# Keep 672 MiB for OS, Docker and management agents. CPU credits stay host-managed.
+services:
+  api:
+    mem_limit: 832m
+    memswap_limit: 832m
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:TieredStopAtLevel=1 -XX:+UseSerialGC -XX:ActiveProcessorCount=2
+    healthcheck:
+      retries: 100
+  db:
+    mem_limit: 256m
+    memswap_limit: 256m
+    healthcheck:
+      retries: 100
+  web:
+    mem_limit: 192m
+    memswap_limit: 192m
+    healthcheck:
+      retries: 100
+  redis:
+    mem_limit: 64m
+    memswap_limit: 64m
+    healthcheck:
+      retries: 100
+  frontend:
+    mem_limit: 32m
+    memswap_limit: 32m
+    healthcheck:
+      retries: 100

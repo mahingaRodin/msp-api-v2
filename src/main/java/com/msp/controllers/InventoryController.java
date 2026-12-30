@@ -297,7 +297,7 @@ public class InventoryController {
                     content = @Content
             )
     })
-    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN','ROLE_STORE_MANAGER','ROLE_STORE_ADMIN','ROLE_BRANCH_MANAGER','ROLE_CUSTOMER')")
+    @PreAuthorize("hasAnyAuthority('ROLE_SUPER_ADMIN','ROLE_STORE_MANAGER','ROLE_STORE_ADMIN','ROLE_BRANCH_MANAGER','ROLE_CUSTOMER') or (hasAuthority('ROLE_BRANCH_CASHIER') and @demoInventoryScope.allowed(#branchId))")
     @GetMapping("/branch/{branchId}")
     public ResponseEntity<Page<InventoryDto>> getInventoryBranch(
             @Parameter(

@@ -21,6 +21,12 @@ public class ShiftReport {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
+    private Long openingFloat;
+    private Long expectedCash;
+    private Long countedCash;
+    private String closeNote;
+    private UUID reviewedBy;
+    private java.time.Instant reviewedAt;
 
     private LocalDateTime shiftStart;
     private LocalDateTime shiftEnd;

@@ -48,7 +48,10 @@ public class RedisConfig {
 
     @Primary
     @Bean(name = "cacheManager")
-    public CacheManager cacheManager(RedisConnectionFactory connectionFactory) {
+    public CacheManager cacheManager(RedisConnectionFactory connectionFactory,
+                                     org.springframework.core.env.Environment environment) {
+        if (environment.acceptsProfiles(org.springframework.core.env.Profiles.of("demo")))
+            return new org.springframework.cache.support.NoOpCacheManager();
         return RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(cacheConfiguration())
                 .build();

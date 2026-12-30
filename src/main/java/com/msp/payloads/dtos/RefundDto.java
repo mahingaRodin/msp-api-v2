@@ -28,5 +28,5 @@ public class RefundDto {
     private EPaymentType paymentType;
     private LocalDateTime createdAt;
     private String status;
-    private boolean restocked;
+    private Boolean restocked;
 }

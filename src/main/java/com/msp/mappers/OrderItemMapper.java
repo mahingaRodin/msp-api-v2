@@ -11,7 +11,12 @@ public class OrderItemMapper {
                     .productId(item.getProduct().getId())
                     .quantity(item.getQuantity())
                     .price(item.getPrice())
-                    .product(item.getProduct())
+                    .product(com.msp.models.Product.builder()
+                            .id(item.getProduct().getId())
+                            .name(item.getProduct().getName())
+                            .sku(item.getProduct().getSku())
+                            .sellingPrice(item.getProduct().getSellingPrice())
+                            .build())
                     .build();
     }
 }

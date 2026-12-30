@@ -24,6 +24,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+@org.springframework.test.context.bean.override.mockito.MockitoBean(types = com.msp.configs.SubscriptionAccessFilter.class)
 @WebMvcTest(controllers = BranchController.class)
 @AutoConfigureMockMvc(addFilters = false)
 public class BranchControllerTest {

@@ -17,6 +17,14 @@ import java.util.UUID;
 @AllArgsConstructor
 public class ShiftReportDto {
     private UUID id;
+    private Long openingFloat;
+    private Long expectedCash;
+    private Long countedCash;
+    private String closeNote;
+    private UUID reviewedBy;
+    private java.time.Instant reviewedAt;
+    private Long variance;
+    private Long ledgerVersion;
     private LocalDateTime shiftStart;
     private LocalDateTime shiftEnd;
     private Double totalSales;

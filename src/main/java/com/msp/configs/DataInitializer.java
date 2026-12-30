@@ -24,6 +24,7 @@ import java.util.List;
 @Order(1)
 @RequiredArgsConstructor
 @Slf4j
+@org.springframework.context.annotation.Profile("!demo")
 public class DataInitializer implements CommandLineRunner {
 
     private final UserRepository userRepository;
@@ -32,7 +33,7 @@ public class DataInitializer implements CommandLineRunner {
     @Value("${app.admin.email:mahingarodin@gmail.com}")
     private String adminEmail;
 
-    @Value("${app.admin.password:admin!123}")
+    @Value("${app.admin.password:}")
     private String adminPassword;
 
     @Override
@@ -40,6 +41,7 @@ public class DataInitializer implements CommandLineRunner {
     public void run(String... args) {
         log.info("=== Starting Data Initialization ===");
 
+        if (adminPassword == null || adminPassword.isBlank()) return;
         try {
             ensureSuperAdmin();
             log.info("=== Data Initialization Complete! ===");

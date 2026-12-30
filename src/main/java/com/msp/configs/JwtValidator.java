@@ -21,6 +21,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 public class JwtValidator extends OncePerRequestFilter {
+    private final SecretKey key;
+
+    public JwtValidator(org.springframework.core.env.Environment environment) {
+        key = Keys.hmacShaKeyFor(JwtConstant.signingSecret(environment).getBytes(StandardCharsets.UTF_8));
+    }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
@@ -56,7 +61,6 @@ public class JwtValidator extends OncePerRequestFilter {
         String jwt = header.substring(7).trim();
 
         try {
-            SecretKey key = Keys.hmacShaKeyFor(JwtConstant.JWT_SECRET.getBytes(StandardCharsets.UTF_8));
 
             Claims claims = Jwts.parser()
                     .verifyWith(key)
