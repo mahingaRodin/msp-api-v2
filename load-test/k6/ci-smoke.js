@@ -59,9 +59,9 @@ export const options = {
 };
 
 const customerEmail = __ENV.EMAIL || "customer@posify.demo";
-const customerPassword = __ENV.PASSWORD || "Demo!123";
+const customerPassword = __ENV.PASSWORD;
 const adminEmail = __ENV.ADMIN_EMAIL || "manager@posify.demo";
-const adminPassword = __ENV.ADMIN_PASSWORD || "Demo!123";
+const adminPassword = __ENV.ADMIN_PASSWORD;
 
 export function setup() {
   const health = http.get(`${BASE}/actuator/health`);

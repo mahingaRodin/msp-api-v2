@@ -38,3 +38,7 @@ build/
 # Kubernetes secrets (managed on server only)
 k8s/secret.yaml
 /opt/apps/*/secrets/
+.env.*
+!.env.example
+*.dump
+*.local.md

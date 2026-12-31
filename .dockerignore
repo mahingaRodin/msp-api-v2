@@ -2,3 +2,7 @@ target
 .git
 .idea
 *.iml
+**/.env*
+**/*.dump
+**/*.local.md
+k8s/secret.yaml
