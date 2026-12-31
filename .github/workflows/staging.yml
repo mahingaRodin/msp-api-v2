@@ -21,6 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -29,7 +31,7 @@ jobs:
           cache: maven
 
       - name: Run unit tests (service layer + Redis; WebMvc slice fix tracked separately)
-        run: mvn -B test -Dtest='com.msp.impls.**.*Test,com.msp.configs.RedisSerializationTest'
+        run: mvn -B test -Dtest='com.msp.impls.**.*Test,com.msp.configs.RedisSerializationTest,com.msp.configs.JwtConstantTest,com.msp.configs.DataInitializerTest'
 
   flyway-integration:
     name: Flyway integration (optional)
@@ -50,6 +52,8 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-java@v4
         with:
@@ -70,13 +74,18 @@ jobs:
     needs: unit-tests
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Start Postgres, Redis, and API (768m / 0.5 CPU)
         working-directory: load-test
         run: |
-          export DEMO_SEED_PASSWORD=$(openssl rand -hex 24)
-          echo "::add-mask::$DEMO_SEED_PASSWORD"
-          echo "DEMO_SEED_PASSWORD=$DEMO_SEED_PASSWORD" >> "$GITHUB_ENV"
+          for key in DEMO_SEED_PASSWORD CI_DB_PASSWORD CI_JWT_SECRET; do
+            value=$(openssl rand -hex 32)
+            echo "::add-mask::$value"
+            export "$key=$value"
+            echo "$key=$value" >> "$GITHUB_ENV"
+          done
           docker compose -f docker-compose.ci.yml up -d --build --wait
           curl -sf http://127.0.0.1:5000/actuator/health
           echo "API is healthy"

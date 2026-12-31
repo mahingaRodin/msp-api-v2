@@ -1,7 +1,6 @@
 package com.msp.configs;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -45,11 +44,7 @@ public class TenantContextFilter extends OncePerRequestFilter {
                 String jwt = header.substring(7).trim();
                 try {
 
-                    Claims claims = Jwts.parser()
-                            .verifyWith(key)
-                            .build()
-                            .parseSignedClaims(jwt)
-                            .getPayload();
+                    Claims claims = JwtConstant.parseSignedClaims(jwt, key);
 
                     Object tenantIdClaim = claims.get("tenantId");
                     if (tenantIdClaim != null && !"null".equals(tenantIdClaim.toString())) {

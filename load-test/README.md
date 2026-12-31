@@ -47,7 +47,7 @@ Thresholds used: catalog fail rate `<2%` and p95 `<800 ms`; customer/admin fail 
 ## Prerequisites
 
 1. PostgreSQL on `localhost:5432` (database `tenant_pos_sys`) and Redis on `localhost:6379`.
-2. **msp-api running on port 5000** with the `local` profile (`app.demo.seed=true`). LocalStack is not required for these scripts.
+2. **msp-api running on port 5000** with the `local` profile (set DB_PASSWORD, DEMO_SEED=true and a random DEMO_SEED_PASSWORD first). LocalStack is not required for these scripts.
 3. [k6](https://grafana.com/docs/k6/latest/set-up/install-k6/) on `PATH` (Chocolatey: `choco install k6`).
 
 Health check the API before a run:
@@ -56,7 +56,7 @@ Health check the API before a run:
 GET http://localhost:5000/actuator/health  →  { "status": "UP" }
 ```
 
-Demo logins (password `Demo!123`):
+Demo logins use DEMO_SEED_PASSWORD.
 
 | Role | Email |
 |---|---|
@@ -65,7 +65,7 @@ Demo logins (password `Demo!123`):
 | Branch manager | `branch@posify.demo` |
 | Cashier | `cashier@posify.demo` |
 
-Super admin is `mahingarodin@gmail.com` / `admin!123`.
+Super-admin bootstrap requires explicit ADMIN_EMAIL and ADMIN_PASSWORD. Use separate credentials.
 
 ## How to run
 
@@ -74,9 +74,9 @@ From the repo root, with the API already up:
 ```powershell
 .\load-test\run-all.ps1 `
   -CustomerEmail "customer@posify.demo" `
-  -CustomerPassword "Demo!123" `
+  -CustomerPassword "$env:DEMO_SEED_PASSWORD" `
   -AdminEmail "manager@posify.demo" `
-  -AdminPassword "Demo!123"
+  -AdminPassword "$env:DEMO_SEED_PASSWORD"
 ```
 
 - Catalog always runs (no login).
@@ -88,9 +88,9 @@ Individual scripts (from `load-test/k6`):
 
 ```powershell
 k6 run -e BASE_URL=http://localhost:5000 catalog.js
-k6 run -e EMAIL=customer@posify.demo -e PASSWORD=Demo!123 customer.js
-k6 run -e EMAIL=customer@posify.demo -e PASSWORD=Demo!123 checkout.js
-k6 run -e EMAIL=manager@posify.demo -e PASSWORD=Demo!123 store-admin.js
+k6 run -e EMAIL=customer@posify.demo -e PASSWORD="$env:DEMO_SEED_PASSWORD" customer.js
+k6 run -e EMAIL=customer@posify.demo -e PASSWORD="$env:DEMO_SEED_PASSWORD" checkout.js
+k6 run -e EMAIL=manager@posify.demo -e PASSWORD="$env:DEMO_SEED_PASSWORD" store-admin.js
 ```
 
 Heavier local soak (example):
@@ -213,3 +213,7 @@ While the test runs, watch **Postgres connections**, **Redis memory**, **API CPU
 - The Vite/Vercel frontend (except optional Lighthouse)
 
 Next useful steps if you want a stronger claim: more VUs, distinct users per VU (so carts do not collide), a timed soak (10–30 min), and p99 / error-budget tracking — still against a dedicated test database.
+
+## Disposable CI stack
+
+Set independently generated CI_DB_PASSWORD, CI_JWT_SECRET (at least 32 random bytes) and DEMO_SEED_PASSWORD before running Compose. Use the same process environment for teardown. CI generates these per run. Local database users must set DB_PASSWORD. Seeding is opt-in with DEMO_SEED=true. Changing seed variables does not reset existing accounts.

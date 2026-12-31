@@ -81,11 +81,7 @@ public class JwtProvider {
 
     public String getEmailFromToken(String jwt) {
         jwt = jwt.substring(7);
-        Claims claims = Jwts.parser()
-                .verifyWith(key)
-                .build()
-                .parseSignedClaims(jwt)
-                .getPayload();
+        Claims claims = JwtConstant.parseSignedClaims(jwt, key);
         return String.valueOf(claims.get("email"));
     }
 

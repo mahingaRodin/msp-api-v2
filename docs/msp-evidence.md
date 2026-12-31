@@ -109,4 +109,4 @@ docker run --rm --network msp-demo_private -v "${demo}/register-smoke.js:/smoke.
 
 ## Credential changes
 
-Set ADMIN_PASSWORD explicitly for initial super-admin provisioning. Set MAIL_USERNAME and MAIL_PASSWORD externally. Legacy DEMO_SEED=true requires DEMO_SEED_PASSWORD. For manual CI smoke runs supply the same generated value as PASSWORD and ADMIN_PASSWORD to k6. The private register uses its own generated credentials.
+Set ADMIN_EMAIL and ADMIN_PASSWORD explicitly for initial super-admin provisioning. Existing accounts require a separate password reset. Set MAIL_USERNAME and MAIL_PASSWORD externally. Legacy DEMO_SEED=true requires DEMO_SEED_PASSWORD. For manual CI smoke runs supply the same generated value as PASSWORD and ADMIN_PASSWORD to k6. The private register uses its own generated credentials.

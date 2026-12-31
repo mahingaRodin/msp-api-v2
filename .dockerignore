@@ -8,3 +8,6 @@ infra
 dist
 *.sql
 !src/**/*.sql
+**/*.dump
+**/*.local.md
+k8s/secret.yaml
