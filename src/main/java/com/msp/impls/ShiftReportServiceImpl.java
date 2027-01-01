@@ -27,6 +27,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
+@org.springframework.context.annotation.Profile("!demo")
 @RequiredArgsConstructor
 @Transactional
 @CacheConfig(cacheNames = "shifts")
@@ -46,7 +47,7 @@ public class ShiftReportServiceImpl implements ShiftService {
                         @CacheEvict(value = "shifts-by-cashier", allEntries = true),
                         @CacheEvict(value = "shifts-current", allEntries = true)
         })
-        public ShiftReportDto startShift() throws Exception {
+        public ShiftReportDto startShift(java.math.BigDecimal openingFloat) throws Exception {
                 User currentUser = userService.getCurrentUser();
                 LocalDateTime shiftStart = LocalDateTime.now();
                 LocalDateTime startOfDay = shiftStart.withHour(0).withMinute(0).withSecond(0);
@@ -79,7 +80,8 @@ public class ShiftReportServiceImpl implements ShiftService {
                         @CacheEvict(value = "shifts-current", allEntries = true),
                         @CacheEvict(value = "shifts-by-date", allEntries = true)
         })
-        public ShiftReportDto endShift(UUID shiftReportId, LocalDateTime shiftEnd) throws Exception {
+        public ShiftReportDto endShift(Close input) throws Exception {
+                LocalDateTime shiftEnd = LocalDateTime.now();
                 User currentUser = userService.getCurrentUser();
                 ShiftReport shiftReport = shiftReportRepository
                                 .findTopByCashierAndShiftEndIsNullOrderByShiftStartDesc(currentUser)

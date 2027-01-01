@@ -32,6 +32,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 @CacheConfig(cacheNames = "refunds")
 public class RefundServiceImpl implements RefundService {
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private Register register;
     private final UserService userService;
     private final OrderRepository orderRepository;
     private final RefundRepository refundRepository;
@@ -50,11 +52,15 @@ public class RefundServiceImpl implements RefundService {
     )
     @Transactional
     public RefundDto createRefund(RefundDto refundDto) throws Exception {
-        User cashier = userService.getCurrentUser();
+        User cashier = register == null ? userService.getCurrentUser() : register.lock();
         Order order = orderRepository.findByIdWithItems(refundDto.getOrderId()).orElseThrow(
                 () -> new Exception("Order Not Found!")
         );
         Branch branch = order.getBranch();
+        if (register != null) {
+            register.checkReturn(cashier,order);
+            Register.require(refundDto.getAmount()==null || refundDto.getAmount().equals(order.getTotalAmount()));
+        }
         restockOrderItems(order);
         order.setStatus(EOrderStatus.REFUNDED);
         orderRepository.save(order);
@@ -64,7 +70,7 @@ public class RefundServiceImpl implements RefundService {
                 .cashier(cashier)
                 .branch(branch)
                 .reason(refundDto.getReason())
-                .amount(refundDto.getAmount() != null ? refundDto.getAmount() : order.getTotalAmount())
+                .amount(register == null && refundDto.getAmount() != null ? refundDto.getAmount() : order.getTotalAmount())
                 .paymentType(order.getPaymentType())
                 .status(ERefundStatus.COMPLETED)
                 .restocked(true)
@@ -119,14 +125,20 @@ public class RefundServiceImpl implements RefundService {
             @CacheEvict(value = "refunds-by-cashier", allEntries = true)
     })
     public RefundDto approveReturnAndRefund(UUID refundId) throws Exception {
-        User cashier = userService.getCurrentUser();
+        User cashier = register == null ? userService.getCurrentUser() : register.lock();
         Refund refund = refundRepository.findById(refundId)
                 .orElseThrow(() -> new UserException("Refund request not found"));
+        if (register != null) {
+            register.active(cashier);
+            Register.require(cashier.getTenantId().equals(refund.getTenantId())
+                    && cashier.getBranch().getId().equals(refund.getBranch().getId()));
+        }
         if (refund.getStatus() != ERefundStatus.PENDING_RETURN) {
             throw new UserException("Only pending return requests can be approved");
         }
         Order order = orderRepository.findByIdWithItems(refund.getOrder().getId())
                 .orElseThrow(() -> new UserException("Order not found"));
+        if (register != null) register.checkReturn(cashier,order);
         restockOrderItems(order);
         order.setStatus(EOrderStatus.REFUNDED);
         orderRepository.save(order);
@@ -141,9 +153,14 @@ public class RefundServiceImpl implements RefundService {
     @Override
     @Transactional
     public RefundDto rejectRefundRequest(UUID refundId, String reason) throws Exception {
-        User cashier = userService.getCurrentUser();
+        User cashier = register == null ? userService.getCurrentUser() : register.lock();
         Refund refund = refundRepository.findById(refundId)
                 .orElseThrow(() -> new UserException("Refund request not found"));
+        if (register != null) {
+            register.active(cashier);
+            Register.require(cashier.getTenantId().equals(refund.getTenantId())
+                    && cashier.getBranch().getId().equals(refund.getBranch().getId()));
+        }
         if (refund.getStatus() != ERefundStatus.PENDING_RETURN) {
             throw new UserException("Only pending return requests can be rejected");
         }
@@ -161,6 +178,7 @@ public class RefundServiceImpl implements RefundService {
             if (item.getProduct() == null) continue;
             Inventory inv = inventoryRepository.findByProductIdAndBranchId(
                     item.getProduct().getId(), order.getBranch().getId());
+            if (register != null) Register.require(inv!=null);
             if (inv != null) {
                 inv.setQuantity((inv.getQuantity() != null ? inv.getQuantity() : 0)
                         + (item.getQuantity() != null ? item.getQuantity() : 0));

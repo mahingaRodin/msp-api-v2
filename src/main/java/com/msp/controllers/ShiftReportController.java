@@ -73,9 +73,9 @@ public class ShiftReportController {
             )
     })
     @PostMapping("/start")
-    public ResponseEntity<ShiftReportDto> startShift() throws Exception {
+    public ResponseEntity<ShiftReportDto> startShift(@RequestParam(defaultValue="0") java.math.BigDecimal openingFloat) throws Exception {
         return ResponseEntity.ok(
-                shiftReportService.startShift()
+                shiftReportService.startShift(openingFloat)
         );
     }
 
@@ -114,9 +114,9 @@ public class ShiftReportController {
             )
     })
     @PatchMapping("/end")
-    public ResponseEntity<ShiftReportDto> endShift() throws Exception {
+    public ResponseEntity<ShiftReportDto> endShift(@org.springframework.web.bind.annotation.RequestBody(required=false) ShiftService.Close input) throws Exception {
         return ResponseEntity.ok(
-                shiftReportService.endShift(null, null)
+                shiftReportService.endShift(input)
         );
     }
 
@@ -444,4 +444,12 @@ public class ShiftReportController {
         Page<ShiftReportDto> shiftReports = shiftReportService.getAllShiftReports(pageable);
         return ResponseEntity.ok(shiftReports);
     }
+
+    @PatchMapping("/{id}/review")
+    @PreAuthorize("hasAuthority('ROLE_BRANCH_MANAGER')")
+    public ShiftReportDto review(@PathVariable UUID id) { return shiftReportService.review(id); }
+
+    @PostMapping("/payout/{id}")
+    @PreAuthorize("hasAuthority('ROLE_BRANCH_CASHIER')")
+    public void payout(@PathVariable UUID id) { shiftReportService.payout(id); }
 }

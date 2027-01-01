@@ -9,8 +9,11 @@ import java.util.List;
 import java.util.UUID;
 
 public interface ShiftService {
-    ShiftReportDto startShift() throws Exception;
-   ShiftReportDto endShift(UUID shiftReportId, LocalDateTime shiftEnd) throws Exception;
+    record Close(UUID shiftId, java.math.BigDecimal countedCash, Long ledgerVersion, String note) {}
+    ShiftReportDto startShift(java.math.BigDecimal openingFloat) throws Exception;
+    ShiftReportDto endShift(Close input) throws Exception;
+    default ShiftReportDto review(UUID id) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND); }
+    default void payout(UUID id) { throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.NOT_FOUND); }
     ShiftReportDto getShiftReportById(UUID id) throws Exception;
     Page<ShiftReportDto> getAllShiftReports(Pageable pageable);
     List<ShiftReportDto> getShiftReportByBranchId(UUID branchId);

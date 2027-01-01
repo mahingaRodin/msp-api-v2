@@ -42,6 +42,8 @@ import java.util.stream.Collectors;
 public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
+    @org.springframework.beans.factory.annotation.Autowired(required=false)
+    private Register register;
     private final UserService userService;
     private final ProductRepository productRepository;
     private final CustomerRepository customerRepository;
@@ -62,16 +64,31 @@ public class OrderServiceImpl implements OrderService {
             @CacheEvict(value = "orders-all",         allEntries = true)
     })
     public OrderDto createOrder(OrderDto orderDto) throws Exception {
-        User cashier = userService.getCurrentUser();
+        User cashier = register == null ? userService.getCurrentUser() : register.lock();
+        ShiftReport shift = null;
+        if (register != null) {
+            shift = register.active(cashier);
+            Register.require(cashier.getBranch().getId().equals(orderDto.getBranchId()));
+            UUID prior = register.priorSale(shift,orderDto);
+            if (prior != null) {
+                Order saved = orderRepository.findByIdWithItems(prior).orElseThrow();
+                Register.require(saved.getPaymentType()==orderDto.getPaymentType()
+                        && saved.getItems().size()==orderDto.getItems().size()
+                        && saved.getItems().stream().allMatch(line -> orderDto.getItems().stream().anyMatch(i ->
+                            i.getProductId().equals(line.getProduct().getId()) && java.util.Objects.equals(line.getQuantity(),i.getQuantity()))));
+                return OrderMapper.toDto(saved);
+            }
+            Register.require(orderDto.getItems().stream().map(i -> i.getProductId()).distinct().count()==orderDto.getItems().size());
+        }
 
         Branch branch = branchRepository.findById(orderDto.getBranchId())
                 .orElseThrow(() -> new EntityNotFoundException("Branch not found"));
 
-        if (orderDto.getCustomerId() == null) {
+        if (register == null && orderDto.getCustomerId() == null) {
             throw new Exception("customerId is required");
         }
 
-        Customer customer = customerRepository.findById(orderDto.getCustomerId())
+        Customer customer = register != null ? null : customerRepository.findById(orderDto.getCustomerId())
                 .orElseThrow(() -> new EntityNotFoundException("Customer not found"));
 
         Order order = Order.builder()
@@ -89,6 +106,11 @@ public class OrderServiceImpl implements OrderService {
             // Deduct inventory for this branch
             Inventory inventory = inventoryRepository
                     .findByProductIdAndBranchId(product.getId(), branch.getId());
+            if (register != null) {
+                Register.require(inventory!=null && cashier.getTenantId().equals(product.getTenantId())
+                        && itemDto.getQuantity()>0);
+                Register.rwf(java.math.BigDecimal.valueOf(product.getSellingPrice()));
+            }
             if (inventory != null) {
                 int remaining = inventory.getQuantity() - itemDto.getQuantity();
                 if (remaining < 0) {
@@ -103,16 +125,29 @@ public class OrderServiceImpl implements OrderService {
             return OrderItem.builder()
                     .product(product)
                     .quantity(itemDto.getQuantity())
-                    .price(product.getSellingPrice() * itemDto.getQuantity())
+                    .price(register == null ? product.getSellingPrice() * itemDto.getQuantity()
+                            : (double)Register.rwf(java.math.BigDecimal.valueOf(product.getSellingPrice())
+                                    .multiply(java.math.BigDecimal.valueOf(itemDto.getQuantity()))))
                     .order(order)
                     .build();
         }).toList();
 
         double total = orderItems.stream().mapToDouble(OrderItem::getPrice).sum();
+        if (register != null) {
+            total = Register.rwf(orderItems.stream().map(item -> java.math.BigDecimal.valueOf(item.getPrice()))
+                    .reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add));
+            order.setStatus(EOrderStatus.COMPLETED);
+        }
         order.setTotalAmount(total);
         order.setItems(orderItems);
 
         Order savedOrder = orderRepository.save(order);
+
+        if (register != null) {
+            orderRepository.flush();
+            register.settle(shift,savedOrder,orderDto.getRequestId());
+            return OrderMapper.toDto(savedOrder);
+        }
 
         // Create the customer-store relationship on first order (idempotent)
         if (branch.getStore() != null) {
@@ -128,6 +163,7 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Cacheable(key = "#id")
+    @Transactional(readOnly=true)
     public OrderDto getOrderById(UUID id) throws Exception {
         return orderRepository.findByIdWithItems(id)
                 .map(OrderMapper::toDto)

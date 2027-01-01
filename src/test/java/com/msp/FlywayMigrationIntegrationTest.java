@@ -63,29 +63,26 @@ class FlywayMigrationIntegrationTest {
             ResultSet history = statement.executeQuery(
                     "SELECT version FROM flyway_schema_history WHERE success = true ORDER BY installed_rank DESC LIMIT 1");
             history.next();
-            assertEquals("16", history.getString(1));
+            assertEquals("17", history.getString(1));
         }
     }
 
     private static boolean prepareFreshDatabaseAndMigrate() {
-        if (!canConnect("jdbc:postgresql://localhost:5432/postgres", USERNAME, PASSWORD)) {
-            return false;
-        }
-
+        if (!JDBC_URL.matches("jdbc:postgresql://(localhost|127[.]0[.]0[.]1):[0-9]+/msp_flyway_test")
+                || !canConnect(JDBC_URL, USERNAME, PASSWORD)) return false;
         try {
-            try (Connection admin = DriverManager.getConnection("jdbc:postgresql://localhost:5432/postgres", USERNAME, PASSWORD);
-                 Statement statement = admin.createStatement()) {
-                statement.executeUpdate("DROP DATABASE IF EXISTS msp_flyway_test");
-                statement.executeUpdate("CREATE DATABASE msp_flyway_test");
-            }
-
             Flyway flyway = Flyway.configure()
                     .dataSource(JDBC_URL, USERNAME, PASSWORD)
                     .locations("classpath:db/migration")
-                    .baselineOnMigrate(true)
+                    .baselineOnMigrate(false)
                     .baselineVersion("0")
                     .load();
+            if (flyway.info().current() == null) {
+                Flyway.configure().dataSource(JDBC_URL, USERNAME, PASSWORD)
+                        .target("16").load().migrate();
+            }
             flyway.migrate();
+            flyway.validate();
             return true;
         } catch (Exception ex) {
             throw new IllegalStateException("Failed to prepare Flyway test database", ex);

@@ -38,7 +38,11 @@ build/
 # Kubernetes secrets (managed on server only)
 k8s/secret.yaml
 /opt/apps/*/secrets/
+/infra/demo.parameters.json
+/deploy/msp-demo/.env
+/deploy/msp-demo/*.dump
+/docs/*.local.md
+*.dump
 .env.*
 !.env.example
-*.dump
 *.local.md
