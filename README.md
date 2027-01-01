@@ -126,9 +126,9 @@ Shop orders require a `customers` row as well as a `users` row. The demo custome
 # API must already be running on http://localhost:5000
 .\load-test\run-all.ps1 `
   -CustomerEmail "customer@posify.demo" `
-  -CustomerPassword "Demo!123" `
+  -CustomerPassword "$env:DEMO_SEED_PASSWORD" `
   -AdminEmail "manager@posify.demo" `
-  -AdminPassword "Demo!123"
+  -AdminPassword "$env:DEMO_SEED_PASSWORD"
 ```
 
 ## 🤝 Contributing
