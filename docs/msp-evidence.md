@@ -60,7 +60,7 @@ Reset clears only the test ledger, shifts, orders and returns and restores 20 un
 
 ## Baseline and scope
 
-The feature branches target staging for review. Main includes a legacy Azure deployment and is excluded.
+The feature branches target staging for review. Releases use the [manual AWS workflow](aws-actions.md) after review and cost clearance.
 
 | Repository | HEAD | origin/main at inspection |
 | --- | --- | --- |

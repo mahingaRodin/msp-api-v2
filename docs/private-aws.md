@@ -1,5 +1,7 @@
 # Private AWS demonstration
 
+For a GitHub release, follow [AWS Actions](aws-actions.md) after the account and stack gates below. Choose one upload path per demo.
+
 Deployment remains blocked until billing coverage and account isolation are verified. Use a dedicated Stockholm t3.small for up to four hours. Include storage, public IPv4, artifact storage and transfer in the cost review. Keep all account details local.
 
 ## Gates before deployment

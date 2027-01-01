@@ -1,0 +1,71 @@
+name: Deploy private MSP demo to AWS
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type DEPLOY-MSP after verifying zero additional spend and the four-hour cleanup plan
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: msp-private-aws
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'mahingaRodin/msp-api-v2' && github.ref == 'refs/heads/main' && inputs.confirm == 'DEPLOY-MSP'
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment: msp-private-aws
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      AWS_REGION: eu-north-1
+      AWS_PAGER: ""
+      EXPECTED_ACCOUNT_ID: ${{ vars.MSP_WORKLOAD_ACCOUNT }}
+      MSP_STACK_ARN: ${{ vars.MSP_STACK_ARN }}
+      MSP_COST_APPROVED_UNTIL: ${{ vars.MSP_COST_APPROVED_UNTIL }}
+      API_SHA: ${{ vars.MSP_API_SHA }}
+      FE_SHA: ${{ vars.MSP_FE_SHA }}
+    steps:
+      - name: Check out reviewed workflow controls
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: controls
+      - name: Require a current approval for this stack
+        run: bash controls/scripts/aws-release.sh preflight
+      - name: Check out API staging
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: refs/heads/staging
+          persist-credentials: false
+          path: msp-api
+      - name: Check out frontend staging
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: mahingaRodin/multi-tenant-pos-fe.v2
+          ref: refs/heads/staging
+          persist-credentials: false
+          path: msp-fe
+      - name: Validate both revisions and build the private bundle
+        run: |
+          set -euo pipefail
+          bash controls/scripts/aws-release.sh revisions
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
+          cd msp-api
+          bash scripts/build-demo.sh
+          bash scripts/package-demo.sh
+      - name: Get short-lived workload credentials
+        uses: aws-actions/configure-aws-credentials@61815dcd50bd041e203e49132bacad1fd04d2708
+        with:
+          role-to-assume: arn:aws:iam::${{ env.EXPECTED_ACCOUNT_ID }}:role/msp-demo-github-deploy
+          aws-region: eu-north-1
+          allowed-account-ids: ${{ env.EXPECTED_ACCOUNT_ID }}
+          role-session-name: msp-demo-${{ github.run_id }}
+          mask-aws-account-id: true
+          role-duration-seconds: 3600
+      - name: Verify isolated stack and install through Systems Manager
+        run: bash controls/scripts/aws-release.sh deploy
