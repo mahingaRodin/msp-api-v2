@@ -1,7 +1,6 @@
 package com.msp.configs;
 
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -28,6 +27,11 @@ import java.util.UUID;
  */
 @Component
 public class TenantContextFilter extends OncePerRequestFilter {
+    private final SecretKey key;
+
+    public TenantContextFilter(org.springframework.core.env.Environment environment) {
+        key = Keys.hmacShaKeyFor(JwtConstant.signingSecret(environment).getBytes(StandardCharsets.UTF_8));
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -39,14 +43,8 @@ public class TenantContextFilter extends OncePerRequestFilter {
             if (header != null && header.startsWith("Bearer ")) {
                 String jwt = header.substring(7).trim();
                 try {
-                    SecretKey key = Keys.hmacShaKeyFor(
-                            JwtConstant.JWT_SECRET.getBytes(StandardCharsets.UTF_8));
 
-                    Claims claims = Jwts.parser()
-                            .verifyWith(key)
-                            .build()
-                            .parseSignedClaims(jwt)
-                            .getPayload();
+                    Claims claims = JwtConstant.parseSignedClaims(jwt, key);
 
                     Object tenantIdClaim = claims.get("tenantId");
                     if (tenantIdClaim != null && !"null".equals(tenantIdClaim.toString())) {

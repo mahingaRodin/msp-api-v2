@@ -23,6 +23,9 @@ import java.util.Arrays;
 @EnableMethodSecurity
 public class SecurityConfig {
 
+    @org.springframework.beans.factory.annotation.Value("${app.demo.restrict-origins:false}")
+    private boolean restrictOrigins;
+
     private final TenantContextFilter tenantContextFilter;
     private final SubscriptionAccessFilter subscriptionAccessFilter;
 
@@ -33,12 +36,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, org.springframework.core.env.Environment environment) throws Exception {
         return http
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
-                .addFilterBefore(new JwtValidator(), BasicAuthenticationFilter.class)
+                .addFilterBefore(new JwtValidator(environment), BasicAuthenticationFilter.class)
                 .addFilterAfter(tenantContextFilter, JwtValidator.class)
                 .addFilterAfter(subscriptionAccessFilter, TenantContextFilter.class)
                 .authorizeHttpRequests(auth -> auth
@@ -79,9 +82,8 @@ public class SecurityConfig {
 
         CorsConfiguration cfg = new CorsConfiguration();
 
-        cfg.setAllowedOriginPatterns(Arrays.asList(
-                "*"
-        ));
+        cfg.setAllowedOriginPatterns(restrictOrigins
+                ? Arrays.asList("http://127.0.0.1:8080", "http://127.0.0.1:18080") : Arrays.asList("*"));
 
         cfg.setAllowedMethods(Arrays.asList(
                 "GET",

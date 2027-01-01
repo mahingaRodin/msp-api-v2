@@ -1,16 +1,16 @@
-# Branching and release flow
+# Branching and private release flow
 
 This repo uses two long-lived branches:
 
 | Branch | GitHub Actions | Purpose |
 |---|---|---|
 | **`staging`** | `staging.yml` | Unit tests, Flyway check, k6 load gate (prod-like Docker stack) |
-| **`main`** | `deploy.yml` only | Build image → push GHCR → deploy Azure VM |
+| **`main`** | `aws-demo.yml` on manual approval | [Private Stockholm release](docs/aws-actions.md) |
 
 Feature work merges into **`staging` first**. Only after staging is green do you merge **`staging` → `main`** to release.
 
 ```
-feature/*  ──PR──►  staging  ──(CI green)──►  main  ──►  Azure deploy
+feature/*  ──PR──►  staging  ──(CI green)──►  main  ──►  manual private AWS release
 ```
 
 ## What staging proves
@@ -18,7 +18,7 @@ feature/*  ──PR──►  staging  ──(CI green)──►  main  ──�
 On every push/PR to `staging`, CI runs:
 
 1. **Unit tests** — Mockito + `@WebMvcTest` suite  
-2. **Flyway integration** — fresh DB, migrations through **V16**  
+2. **Flyway integration** — fresh DB, migrations through the latest staged migration
 3. **Load gate** — Docker stack sized like production (`768m` API / `0.5` CPU):
    - `ci-smoke.js` — catalog ramp (30 VU) + customer + store-admin reads  
    - `prod-catalog.js` **ramp** profile — up to **50 VU** catalog browse  
@@ -91,7 +91,7 @@ When staging CI is green:
 # GitHub PR: staging → main  (backend + frontend separately)
 ```
 
-`main` push triggers **deploy only** (no k6 on main).
+Pushes never deploy. Follow [the private release guide](docs/aws-actions.md).
 
 ## Local load tests (same scripts as CI)
 
@@ -111,6 +111,6 @@ See [`load-test/README.md`](load-test/README.md) for SLO tables and production c
 |---|---|
 | **Smoke** | Local 5–10 VU (`run-all.ps1`) |
 | **Release gate** | Staging CI: 30–50 VU catalog + authenticated reads on prod-like container |
-| **Production claim** | Staging CI green **+** optional soak **+** (recommended) same tests on Azure staging clone with `DEMO_SEED=false` |
+| **Production claim** | Staging CI green **+** optional soak **+** (recommended) same tests on a dedicated staging clone with `DEMO_SEED=false` |
 
 Until staging CI is green on every merge, treat **`main` deploys as functional releases, not capacity-certified releases**.

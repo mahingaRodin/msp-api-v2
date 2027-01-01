@@ -47,7 +47,8 @@ import java.util.UUID;
 @Slf4j
 public class DemoDataSeeder implements CommandLineRunner {
 
-    private static final String DEMO_PASSWORD = "Demo!123";
+    @org.springframework.beans.factory.annotation.Value("${DEMO_SEED_PASSWORD}")
+    private String demoPassword;
     private static final String MANAGER_EMAIL = "manager@posify.demo";
     private static final String CUSTOMER_EMAIL = "customer@posify.demo";
 
@@ -71,7 +72,8 @@ public class DemoDataSeeder implements CommandLineRunner {
         }
 
         log.info("=== Seeding demo tenant (Kigali Fresh Mart) ===");
-        String encoded = passwordEncoder.encode(DEMO_PASSWORD);
+        if (demoPassword.isBlank()) throw new IllegalStateException("DEMO_SEED_PASSWORD is required");
+        String encoded = passwordEncoder.encode(demoPassword);
         UUID tenantId = UUID.randomUUID();
         LocalDateTime now = LocalDateTime.now();
 
@@ -160,7 +162,7 @@ public class DemoDataSeeder implements CommandLineRunner {
         seedProduct(store, tenantId, household, "Savon de Marseille", "SOAP-MAR", 1800, 50, branch,
                 "https://images.unsplash.com/photo-1584305574647-0cc949ae2d0e?auto=format&fit=crop&w=800&q=80");
 
-        log.info("=== Demo seed complete. Logins use password Demo!123 (super admin is admin!123) ===");
+        log.info("Demo seed complete");
     }
 
     private void ensureDemoCustomerProfile() {

@@ -8,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: msp_db
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ci
+      POSTGRES_PASSWORD: "${CI_DB_PASSWORD:?CI_DB_PASSWORD required}"
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres -d msp_db"]
       interval: 3s
@@ -29,15 +29,16 @@ services:
       context: ..
       dockerfile: Dockerfile
     ports:
-      - "5000:5000"
+      - "127.0.0.1:5000:5000"
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:postgresql://postgres:5432/msp_db
       DB_USERNAME: postgres
-      DB_PASSWORD: ci
+      DB_PASSWORD: "${CI_DB_PASSWORD:?CI_DB_PASSWORD required}"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
-      JWT_SECRET: ci-jwt-secret-key-for-github-actions-load-tests-only
+      JWT_SECRET: "${CI_JWT_SECRET:?CI_JWT_SECRET required}"
+      DEMO_SEED_PASSWORD: "${DEMO_SEED_PASSWORD:-}"
       DEMO_SEED: "true"
       AWS_MESSAGING_ENABLED: "false"
       SPRING_FLYWAY_ENABLED: "true"

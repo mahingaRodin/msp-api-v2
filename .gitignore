@@ -30,11 +30,15 @@ build/
 !**/src/test/**/build/
 
 ### VS Code ###
+.vscode/
 
 ##env files
+.env
 
 # Kubernetes secrets (managed on server only)
 k8s/secret.yaml
 /opt/apps/*/secrets/
-config.bat
-node_modules
+.env.*
+!.env.example
+*.dump
+*.local.md

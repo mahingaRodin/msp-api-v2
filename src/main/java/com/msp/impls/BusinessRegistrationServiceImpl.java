@@ -58,7 +58,7 @@ public class BusinessRegistrationServiceImpl implements BusinessRegistrationServ
     @Value("${aws.sns.admin-topic-arn}")
     private String adminTopicArn;
 
-    @Value("${app.admin.email:mahingarodin@gmail.com}")
+    @Value("${app.admin.email:}")
     private String adminEmail;
 
     // ── Submit ──────────────────────────────────────────────────────────────
@@ -170,7 +170,7 @@ public class BusinessRegistrationServiceImpl implements BusinessRegistrationServ
                 )
         );
         try {
-            mailService.send(adminEmail, "New business application: " + reg.getBusinessName(), details);
+            if (adminEmail != null && !adminEmail.isBlank()) mailService.send(adminEmail, "New business application: " + reg.getBusinessName(), details);
         } catch (Exception e) {
             log.error("Failed to email admin about registration {}", reg.getId(), e);
         }
